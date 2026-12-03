@@ -2,7 +2,7 @@
 
 [Go SDK](../ws/go/README.md) · [Python SDK](../ws/python/README.md) · [群事件](group-events.md) · [微信业务](wechat-business.md)
 
-本文对照 Go 和 Python 的业务插件接口。Python 当前源码版本为 **2.4.1**，Go module 位于 `ws/go`。两套 SDK 共用 WS v2 协议、事件和业务字段，函数命名遵循各自语言惯例。外部平台使用独立的 [驱动会话](../ws/channels/README.md)。
+本文对照 Go 和 Python 的业务插件接口。Python 当前源码版本为 **2.4.1**，Go module 位于 `ws/go`。两套 SDK 共用 WS v2 协议、事件和业务字段，函数命名遵循各自语言惯例。
 
 ## 接口覆盖范围
 
@@ -31,7 +31,7 @@
 
 | 命名空间 | 方法 | 用途 |
 | --- | --- | --- |
-| `platform` | `list`、`call` | 查询已接入的平台、调用外部驱动支持的平台专用方法 |
+| `platform` | `list`、`call` | 查询宿主可用的平台、调用指定平台支持的专用方法 |
 | `accounts` | `list` | 账号展示信息和在线状态 |
 | `settings` | `get`、`set`、`all` | 当前插件自己的设置 |
 | `db` | `query_messages`、`list_peers`、`chat_stats` | 宿主保存的消息、会话和统计 |
@@ -46,7 +46,7 @@
 
 ## SDK 内置事件
 
-下表列出 Go 和 Python SDK 当前导出的 17 个事件。外部驱动可声明更多平台事件，订阅前以宿主的 `hello.ok.events` 为准。
+下表列出 Go 和 Python SDK 当前导出的 17 个事件。宿主在 `hello.ok.events` 中公布可订阅的事件。
 
 | 协议名称 | Go 常量 | Python 常量 | 投递方式 |
 | --- | --- | --- | --- |

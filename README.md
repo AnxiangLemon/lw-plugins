@@ -1,13 +1,12 @@
 # LW Plugins
 
-LW Tools 的 WebSocket 扩展仓库，提供 Go、Python、Rust 插件 SDK、微信接口面板和外部平台驱动接入指南。
+LW Tools 的 WebSocket 插件仓库，提供 Go、Python、Rust 插件 SDK、示例和微信接口面板。
 
 ## 从这里开始
 
 | 你想做什么 | 入口 |
 | --- | --- |
 | 编写业务插件 | [开发入门](docs/plugin-development.md) · [Go SDK](ws/go/README.md) · [Python SDK](ws/python/README.md) · [Rust SDK](ws/rust/README.md) |
-| 接入 QQ、Discord 等外部平台 | [外部平台驱动](ws/channels/README.md) |
 | 验证 WebSocket 连接和消息回复 | [运行 Python 示例](#运行-python-示例) |
 | 调试微信接口 | [微信接口面板](apps/wechat-panel/README.md) · [微信业务调用](docs/wechat-business.md) |
 | 运行测试或维护面板接口目录 | [开发与调试](docs/development.md) · [更新接口目录](apps/wechat-panel/README.md#目录更新与测试) |
@@ -17,17 +16,8 @@ LW Tools 的 WebSocket 扩展仓库，提供 Go、Python、Rust 插件 SDK、微
 | 目录 | 内容 |
 | --- | --- |
 | `apps/wechat-panel/` | 微信接口面板及其测试、静态资源和维护脚本 |
-| `ws/` | Go、Python、Rust 插件 SDK 与示例，以及平台驱动接入文档 |
+| `ws/` | Go、Python、Rust 插件 SDK 与示例 |
 | `docs/` | 跨语言的插件开发、协议对照和仓库维护指南 |
-
-## WebSocket 接入角色
-
-| 角色 | 职责 | LW Tools 入口 |
-| --- | --- | --- |
-| 业务插件 `plugin` | 订阅宿主事件、回复消息、调用已接入的平台能力。Bot Hub 和微信接口面板属于这一类 | 插件 → WS 插件 |
-| 外部平台驱动 `channel` | 连接上游平台，向宿主登记账号、上报消息并执行发送请求 | 插件 → 平台驱动 |
-
-两类程序都以独立进程运行，共用宿主的 WebSocket 服务、令牌和 `config/plugin-endpoint.json`，连接后按 `hello.role` 进入各自的会话。微信、Telegram 的内置适配器由宿主加载。外部驱动接入后，已有业务插件可以通过通用消息事件和发送接口与该平台交互。
 
 ## 快速体验微信接口面板
 
