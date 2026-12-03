@@ -1,6 +1,6 @@
 # 开发与调试
 
-[仓库首页](../README.md) · [插件开发](plugin-development.md) · [平台驱动](../ws/channels/README.md) · [SDK 对照](sdk-parity.md) · [接口面板](../apps/wechat-panel/README.md)
+[仓库首页](../README.md) · [插件开发](plugin-development.md) · [SDK 对照](sdk-parity.md) · [接口面板](../apps/wechat-panel/README.md)
 
 本页包含仓库目录、测试、调用调试和 Python SDK 打包命令。插件侧的构建和模拟测试使用本仓库即可完成。
 
@@ -15,7 +15,6 @@ lw-plugins/
 │       └── tools/          # catalog.json 生成工具
 ├── docs/                   # 开发、微信业务、群事件和维护文档
 └── ws/
-    ├── channels/           # 外部平台驱动接入指南
     ├── go/                 # Go SDK、Echo 示例及共用协议测试数据
     ├── python/             # Python SDK、examples/ 和 tests/
     └── rust/               # Rust SDK、监听示例与测试
@@ -67,10 +66,6 @@ cargo test --locked --manifest-path ws/rust/Cargo.toml --all-targets
 ```
 
 测试使用本机模拟 WS 宿主。引用方式和监听示例见 [Rust SDK](../ws/rust/README.md)。
-
-### 外部平台驱动
-
-外部驱动的宿主端集成测试在 `lw-sdk` 中执行。接入流程和测试命令见 [外部平台驱动指南](../ws/channels/README.md)。
 
 ## 调试插件
 

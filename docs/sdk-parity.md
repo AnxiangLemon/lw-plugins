@@ -2,7 +2,7 @@
 
 [Go SDK](../ws/go/README.md) · [Python SDK](../ws/python/README.md) · [群事件](group-events.md) · [微信业务](wechat-business.md)
 
-本文对照 Go 和 Python 的业务插件接口。Python 当前源码版本为 **2.4.1**，Go module 位于 `ws/go`。两套 SDK 共用 WS v2 协议、事件和业务字段，函数命名遵循各自语言惯例。外部平台使用独立的 [驱动会话](../ws/channels/README.md)。
+本文对照 Go 和 Python 的业务插件接口。Python 当前源码版本为 **2.4.1**，Go module 位于 `ws/go`。两套 SDK 共用 WS v2 协议、事件和业务字段，函数命名遵循各自语言惯例。
 
 ## 接口覆盖范围
 
