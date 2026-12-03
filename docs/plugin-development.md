@@ -4,8 +4,6 @@
 
 插件运行在 LW Tools 宿主提供的能力之上，通过 WebSocket 以独立进程接入。宿主管理账号、登录授权、连接权限和消息存储；插件接收事件、处理自己的业务逻辑，并通过宿主 API 回复或调用业务方法。
 
-如需接入新的聊天平台，请查阅 [LW Channels 驱动开发指南](https://github.com/AnxiangLemon/lw-channels/blob/main/docs/driver-development.md)。
-
 ## 选择开发方式
 
 | 方式 | 适合场景 | 运行方式 |
