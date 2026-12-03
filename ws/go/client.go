@@ -74,11 +74,20 @@ type frame struct {
 
 func (f *frame) UnmarshalJSON(data []byte) error {
 	type alias frame
-	var a alias
-	if err := json.Unmarshal(data, &a); err != nil {
+	var wire struct {
+		alias
+		Status json.RawMessage `json:"status"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
 	}
-	*f = frame(a)
+	*f = frame(wire.alias)
+	// RPC 的 status 是字符串；事件的 status 由 Event 按原始 JSON 保留。
+	if f.Type != "event" && len(wire.Status) > 0 {
+		if err := json.Unmarshal(wire.Status, &f.Status); err != nil {
+			return err
+		}
+	}
 	// error 帧里 message 是字符串，event 帧里 message 是消息对象；仅在字符串时提取到 Message。
 	if len(f.MessageRaw) > 0 && f.MessageRaw[0] == '"' {
 		_ = json.Unmarshal(f.MessageRaw, &f.Message)
