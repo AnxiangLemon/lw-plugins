@@ -65,6 +65,10 @@ async fn session_negotiates_and_routes_frames() {
                 subscribe,
                 json!({"v":2,"type":"subscribe","events":["message.received"],"filter":{"platforms":["wechat"]}})
             );
+            for id in ["early-1", "early-2"] {
+                let event = json!({"v":2,"type":"event","event":"message.received","event_id":id});
+                ws.send(Message::Text(event.to_string())).await.unwrap();
+            }
             ws.send(Message::Text(
                 json!({"v":2,"type":"subscribe.ok","events":["message.received"]}).to_string(),
             ))
@@ -74,11 +78,12 @@ async fn session_negotiates_and_routes_frames() {
                 serde_json::from_str(ws.next().await.unwrap().unwrap().to_text().unwrap()).unwrap();
             assert_eq!(call["v"], 2);
             assert_eq!(call["type"], "api.call");
-            assert_eq!(call["method"], "accounts.list");
-            assert_eq!(call["params"], json!({}));
+            assert_eq!(call["method"], "telegram.download_file");
+            assert_eq!(call["params"], json!({"account_id":"test-bot","file_id":"test-file"}));
+            let download = "A".repeat(5 * 1024 * 1024);
             for frame in [
                 json!({"v":2,"type":"event","event":"message.received","event_id":"e1","id":18446744073709551615u64}),
-                json!({"v":2,"type":"api.result","req_id":call["req_id"],"ok":true,"data":[]}),
+                json!({"v":2,"type":"api.result","req_id":call["req_id"],"ok":true,"data":{"base64":download}}),
             ] {
                 ws.send(Message::Text(frame.to_string())).await.unwrap();
             }
@@ -102,17 +107,120 @@ async fn session_negotiates_and_routes_frames() {
         .await
         .unwrap();
         assert_eq!(session.hello()["host_version"], "test");
-        let request = session.send_call("accounts.list", json!({})).await.unwrap();
+        let request = session
+            .send_telegram_download_file("test-bot", "test-file")
+            .await
+            .unwrap();
         assert!(!request.is_empty());
+        for id in ["early-1", "early-2"] {
+            let event = session.recv().await.unwrap().unwrap();
+            assert_eq!(event["event_id"], id);
+        }
         let event = session.recv().await.unwrap().unwrap();
         assert_eq!(event["type"], "event");
         assert_eq!(event["id"].as_u64(), Some(u64::MAX));
         let result = session.recv().await.unwrap().unwrap();
         assert_eq!(result["req_id"], request);
-        assert_eq!(result["data"], json!([]));
+        assert_eq!(result["data"]["base64"].as_str().unwrap().len(), 5 * 1024 * 1024);
         assert!(session.recv().await.is_err());
         host.await.unwrap();
     })
     .await
     .unwrap();
+}
+
+#[tokio::test]
+async fn subscription_event_buffer_has_count_and_byte_limits() {
+    let event =
+        json!({"v":2,"type":"event","event":"message.received","event_id":"early"}).to_string();
+    for (count, max_message_size) in [(257, 1024 * 1024), (2, event.len() + 1)] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("ws://{}", listener.local_addr().unwrap());
+        let event = event.clone();
+        let host = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            ws.next().await.unwrap().unwrap();
+            ws.send(Message::Text(json!({"type":"hello.ok"}).to_string()))
+                .await
+                .unwrap();
+            ws.next().await.unwrap().unwrap();
+            for _ in 0..count {
+                ws.send(Message::Text(event.clone())).await.unwrap();
+            }
+            let _ = ws.next().await;
+        });
+        let endpoint = Endpoint::new(&address, "mock-token", Plaintext::Loopback).unwrap();
+        let result = Session::connect(
+            &endpoint,
+            Manifest {
+                id: "rust-test",
+                title: "Test",
+                version: "0.1.0",
+            },
+            Subscription {
+                events: &["message.received"],
+                filter: None,
+            },
+            ConnectOptions {
+                handshake_timeout: Duration::from_secs(2),
+                max_message_size,
+            },
+        )
+        .await;
+        let Err(error) = result else {
+            panic!("subscription accepted after overflowing the event buffer");
+        };
+        assert!(
+            error.to_string().contains("订阅确认前的事件超出缓冲上限"),
+            "{error:#}"
+        );
+        host.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn handshake_reports_server_bye_reason() {
+    for after_hello in [false, true] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("ws://{}", listener.local_addr().unwrap());
+        let host = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            ws.next().await.unwrap().unwrap();
+            if after_hello {
+                ws.send(Message::Text(json!({"type":"hello.ok"}).to_string()))
+                    .await
+                    .unwrap();
+                ws.next().await.unwrap().unwrap();
+            }
+            let bye = json!({"type":"bye","reason":"server stopped"});
+            ws.send(Message::Text(bye.to_string())).await.unwrap();
+            let _ = ws.next().await;
+        });
+        let endpoint = Endpoint::new(&address, "mock-token", Plaintext::Loopback).unwrap();
+        let result = timeout(
+            Duration::from_secs(2),
+            Session::connect(
+                &endpoint,
+                Manifest {
+                    id: "rust-test",
+                    title: "Test",
+                    version: "0.1.0",
+                },
+                Subscription {
+                    events: &[],
+                    filter: None,
+                },
+                ConnectOptions::default(),
+            ),
+        )
+        .await
+        .expect("bye must be handled before the handshake timeout");
+        let Err(error) = result else {
+            panic!("handshake succeeded after bye");
+        };
+        assert!(error.to_string().contains("server stopped"), "{error:#}");
+        host.await.unwrap();
+    }
 }

@@ -3,7 +3,9 @@ import asyncio
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
+from unittest.mock import AsyncMock
 
 PANEL_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PANEL_DIR))
@@ -103,6 +105,37 @@ class PanelFlow(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await viewer.receive_json(timeout=2),second)
                 self.assertEqual(await late_viewer.receive_json(timeout=2),second)
         self.assertFalse(any(frame['method']=='db.query_messages' for frame in self.calls))
+
+    async def test_failed_viewer_close_does_not_interrupt_forwarding(self):
+        async def wait_forever():
+            await asyncio.Future()
+
+        broken = AsyncMock()
+        broken.send_json.side_effect = ConnectionResetError
+        broken.close.side_effect = ValueError
+        hung = AsyncMock()
+        hung.send_json.side_effect = ConnectionResetError
+        hung.close.side_effect = wait_forever
+        healthy = AsyncMock()
+        self.plugin.viewers.update({broken, hung, healthy})
+        event = SimpleNamespace(raw={'type': 'event'})
+
+        await asyncio.wait_for(self.plugin.forward_message(event), timeout=2)
+
+        self.assertEqual(self.plugin.viewers, {healthy})
+        broken.close.assert_awaited_once()
+        hung.close.assert_awaited_once()
+        healthy.send_json.assert_awaited_once_with(event.raw)
+
+    async def test_viewer_cleanup_preserves_cancellation(self):
+        broken = AsyncMock()
+        broken.send_json.side_effect = ConnectionResetError
+        broken.close.side_effect = asyncio.CancelledError
+        self.plugin.viewers.add(broken)
+
+        with self.assertRaises(asyncio.CancelledError):
+            await self.plugin.forward_message(SimpleNamespace(raw={'type': 'event'}))
+        self.assertNotIn(broken, self.plugin.viewers)
 
     async def test_forbidden_and_old_fields(self):
         for method,body in [('login.logout',{}),('auth.session',{}),('official.oauth_authorize',{}),('msg.sync_messages',{}),('group.quit',{'chat_room_id':'g'}),('msg.send_voice',{'toWxid':'u','type':True}),('sns.post',{'wxid':'another'}),('send_text',[]),('msg.send_image_by_url',{})]:

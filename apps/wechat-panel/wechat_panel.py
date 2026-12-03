@@ -113,7 +113,8 @@ class PanelPlugin(Plugin):
                 await asyncio.wait_for(viewer.send_json(event.raw), timeout=2)
             except (ConnectionError, RuntimeError, asyncio.TimeoutError):
                 self.viewers.discard(viewer)
-                await viewer.close()
+                with suppress(Exception):
+                    await asyncio.wait_for(viewer.close(), timeout=1)
 
 
 

@@ -139,6 +139,64 @@ class WireParityTests(unittest.IsolatedAsyncioTestCase):
         plugin.api.assert_not_awaited()
         handler.assert_awaited_once()
 
+    async def test_backpressure_reconnects_without_acking_past_the_gap(self):
+        connections = 0
+        disconnects = []
+        first_session_requests = []
+        replayed_cursors = []
+        replay_complete = asyncio.Event()
+        wait_for_cancellation = asyncio.Event()
+
+        async def send_event(ws, cursor):
+            await ws.send(json.dumps({"type": "event", "event": "wechat.call.updated",
+                                      "event_id": f"durable-{cursor}", "cursor": cursor}))
+
+        async def host(ws):
+            nonlocal connections
+            connections += 1
+            connection = connections
+            await ws.recv()
+            await ws.send(json.dumps({"type": "hello.ok", "events": ["wechat.call.updated"]}))
+            await ws.recv()
+            await ws.send(json.dumps({"type": "subscribe.ok"}))
+            if connection == 1:
+                for cursor in range(1, 5):
+                    await send_event(ws, cursor)
+                async for raw in ws:
+                    first_session_requests.append(json.loads(raw))
+                return
+            for cursor in range(1, 5):
+                await send_event(ws, cursor)
+                request = json.loads(await ws.recv())
+                self.assertEqual(request["method"], "wechat.events.ack")
+                self.assertEqual(request["params"]["cursor"], cursor)
+                await ws.send(json.dumps({"type": "api.result", "req_id": request["req_id"], "ok": True}))
+            replay_complete.set()
+            await ws.wait_closed()
+
+        async with websockets.serve(host, "127.0.0.1", 0) as server:
+            plugin = Plugin("test.backpressure", url=f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}",
+                            token="fixture")
+            plugin.on_disconnect(disconnects.append)
+
+            @plugin.on("wechat.call.updated")
+            async def handle(event):
+                if not disconnects:
+                    await wait_for_cancellation.wait()
+                replayed_cursors.append(event.raw["cursor"])
+
+            with patch("lwplugin.client._MAX_PENDING_EVENTS", 2), self.assertLogs("lwplugin", level="WARNING"):
+                running = asyncio.create_task(plugin.run_async())
+                try:
+                    await asyncio.wait_for(replay_complete.wait(), 5)
+                finally:
+                    await plugin.close()
+                    await asyncio.wait_for(running, 2)
+
+        self.assertEqual(disconnects[0].code, "backpressure")
+        self.assertEqual(first_session_requests, [])
+        self.assertEqual(replayed_cursors, [1, 2, 3, 4])
+
     async def test_filter_decides_before_ack_and_uses_event_scope(self):
         plugin = Plugin('test.filter')
         plugin.api = AsyncMock()

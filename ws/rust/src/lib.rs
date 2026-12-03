@@ -4,7 +4,7 @@ mod endpoint;
 
 pub use endpoint::{DEFAULT_URL, Endpoint, Plaintext};
 
-use std::time::Duration;
+use std::{collections::VecDeque, time::Duration};
 
 use anyhow::{Context, Result, bail, ensure};
 use futures_util::{SinkExt, StreamExt};
@@ -17,6 +17,8 @@ use tokio_tungstenite::{
 
 pub const PROTOCOL_VERSION: u16 = 2;
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+const DEFAULT_MAX_MESSAGE_SIZE: usize = 128 * 1024 * 1024;
+const MAX_EARLY_EVENTS: usize = 256;
 
 /// 宿主 WS 协议 v2 公开事件名常量（含通用、微信与 Telegram 交互/群管事件）。
 pub mod events {
@@ -61,7 +63,7 @@ impl Default for ConnectOptions {
     fn default() -> Self {
         Self {
             handshake_timeout: Duration::from_secs(8),
-            max_message_size: 4 * 1024 * 1024,
+            max_message_size: DEFAULT_MAX_MESSAGE_SIZE,
         }
     }
 }
@@ -70,6 +72,7 @@ impl Default for ConnectOptions {
 pub struct Session {
     socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
     hello: Value,
+    early_events: VecDeque<Value>,
 }
 
 impl Session {
@@ -103,6 +106,7 @@ impl Session {
         let mut session = Self {
             socket,
             hello: Value::Null,
+            early_events: VecDeque::new(),
         };
         session
             .send_frame(json!({
@@ -111,7 +115,7 @@ impl Session {
             }))
             .await?;
         session.hello = session
-            .expect_frame("hello.ok", manifest.id, options.handshake_timeout)
+            .expect_frame("hello.ok", manifest.id, &options)
             .await?;
 
         let mut subscribe = json!({
@@ -122,7 +126,7 @@ impl Session {
         }
         session.send_frame(subscribe).await?;
         let accepted = session
-            .expect_frame("subscribe.ok", manifest.id, options.handshake_timeout)
+            .expect_frame("subscribe.ok", manifest.id, &options)
             .await?;
         let events = accepted["events"]
             .as_array()
@@ -202,11 +206,19 @@ impl Session {
             .context("无法发送 LW Tools WS 请求")
     }
 
-    /// Reads one frame, returning None for control traffic and an error when disconnected.
+    /// Reads one frame, replaying events received before subscription confirmation first.
+    /// Returns None for control traffic and an error when disconnected.
     /// Invalid JSON is returned as a serde_json::Error.
     pub async fn recv(&mut self) -> Result<Option<Value>> {
+        if let Some(event) = self.early_events.pop_front() {
+            return Ok(Some(event));
+        }
+        Ok(self.recv_from_socket().await?.map(|(frame, _)| frame))
+    }
+
+    async fn recv_from_socket(&mut self) -> Result<Option<(Value, usize)>> {
         match self.socket.next().await {
-            Some(Ok(Message::Text(text))) => Ok(Some(serde_json::from_str(&text)?)),
+            Some(Ok(Message::Text(text))) => Ok(Some((serde_json::from_str(&text)?, text.len()))),
             Some(Ok(Message::Ping(_))) => {
                 // Tungstenite queues the Pong when reading the Ping.
                 timeout(SEND_TIMEOUT, self.socket.flush())
@@ -225,11 +237,12 @@ impl Session {
         &mut self,
         expected: &str,
         plugin_id: &str,
-        deadline: Duration,
+        options: &ConnectOptions,
     ) -> Result<Value> {
-        timeout(deadline, async {
+        timeout(options.handshake_timeout, async {
+            let mut buffered_bytes = 0;
             loop {
-                let Some(frame) = self.recv().await? else {
+                let Some((frame, frame_bytes)) = self.recv_from_socket().await? else {
                     continue;
                 };
                 if frame["type"] == expected {
@@ -241,6 +254,22 @@ impl Session {
                     }
                     let message = frame["message"].as_str().unwrap_or("声明或订阅失败");
                     bail!("LW Tools 拒绝插件请求：{message}");
+                }
+                if frame["type"] == "bye" {
+                    let reason = frame["reason"]
+                        .as_str()
+                        .filter(|reason| !reason.is_empty())
+                        .unwrap_or("宿主已关闭连接");
+                    bail!("LW Tools WS 已断开：{reason}");
+                }
+                if expected == "subscribe.ok" && frame["type"] == "event" {
+                    ensure!(
+                        self.early_events.len() < MAX_EARLY_EVENTS
+                            && frame_bytes <= options.max_message_size - buffered_bytes,
+                        "LW Tools 订阅确认前的事件超出缓冲上限"
+                    );
+                    buffered_bytes += frame_bytes;
+                    self.early_events.push_back(frame);
                 }
             }
         })

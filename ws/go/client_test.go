@@ -315,6 +315,16 @@ func TestWriteLockWaitCanBeCancelled(t *testing.T) {
 	}
 }
 
+func TestFrameReadsStringStatusAndToleratesStructuredStatus(t *testing.T) {
+	var received frame
+	if err := json.Unmarshal([]byte(`{"type":"error","status":"unknown"}`), &received); err != nil || received.Status != "unknown" {
+		t.Fatalf("RPC 状态没有保留: %q (%v)", received.Status, err)
+	}
+	if err := json.Unmarshal([]byte(`{"type":"api.result","status":{"phase":"succeeded"},"data":{}}`), &received); err != nil || received.Status != "" {
+		t.Fatalf("附加的结构化状态使回执失效: %q (%v)", received.Status, err)
+	}
+}
+
 // 宿主总线与订阅确认有竞态，合法的早到事件必须保留。
 func TestEventsAroundSubscriptionAck(t *testing.T) {
 	upgrader := websocket.Upgrader{}

@@ -25,6 +25,7 @@ from .events import ALL_EVENTS, MESSAGE_RECEIVED, GROUP_REFRESH_HINT, SYNC_HINT,
 LOGGER = logging.getLogger("lwplugin")
 
 PROTOCOL_VERSION = 2
+_MAX_PENDING_EVENTS = 512
 
 Handler = Callable[["Event", "Context"], Union[None, Awaitable[None]]]
 Segments = Sequence[Dict[str, Any]]
@@ -240,7 +241,7 @@ class Plugin:
     async def _initialize_connection(self):
         try:
             await self._invoke_lifecycle(self._connect_handlers, self.host)
-            if self._ws is not None and not self._closing:
+            if self._ws is not None and not self._closing and self._connection_error is None:
                 self._events_ready.set()
                 self._ready.set()
         except asyncio.CancelledError:
@@ -559,9 +560,11 @@ class Plugin:
         绝对不能在这里 await 用户的处理函数：`ctx.reply` / `ctx.api` 的结果要靠
         接收循环读回来，处理函数一旦占住这个循环就会自己把自己饿死。
         """
-        if len(self._tasks) >= 512:
-            if self._ws is not None: asyncio.create_task(self._ws.close())
-            return
+        if len(self._tasks) >= _MAX_PENDING_EVENTS:
+            # Stop receiving before dispatching any event after the gap.
+            if self._connection_error is None:
+                self._connection_error = PluginError("backpressure", "event queue is full; reconnect to replay durable events")
+            raise self._connection_error
         event = Event(frame)
         if frame.get("cursor") is not None:
             task = asyncio.create_task(self._after_event(self._durable_tail, event, durable=True))

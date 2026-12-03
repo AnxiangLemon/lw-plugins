@@ -82,8 +82,8 @@ func (f *frame) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*f = frame(wire.alias)
-	// RPC 的 status 是字符串；事件的 status 由 Event 按原始 JSON 保留。
-	if f.Type != "event" && len(wire.Status) > 0 {
+	// 保留字符串状态供 RPCError 使用。结构化状态由各帧的原始 JSON 保留。
+	if len(wire.Status) > 0 && wire.Status[0] == '"' {
 		if err := json.Unmarshal(wire.Status, &f.Status); err != nil {
 			return err
 		}
