@@ -5,7 +5,7 @@ use serde::Deserialize;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
 use url::{Host, Url};
 
-pub const DEFAULT_URL: &str = "ws://127.0.0.1:26810";
+pub const DEFAULT_URL: &str = "ws://127.0.0.1:9810";
 
 /// Controls which addresses may receive the plugin token over plaintext WebSocket.
 #[derive(Clone, Copy)]

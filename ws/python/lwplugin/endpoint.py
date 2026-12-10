@@ -16,8 +16,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 ENDPOINT_FILENAME = "plugin-endpoint.json"
 
-# 保留旧常量供调用方引用；完整 ws/wss URL 未写端口时按标准使用 80/443。
-DEFAULT_PORT = 26810
+# 保留常量供调用方引用；完整 ws/wss URL 未写端口时按标准使用 80/443。
+DEFAULT_PORT = 9810
 
 ENV_ENDPOINT_FILE = "LW_PLUGIN_ENDPOINT_FILE"
 ENV_URL = "LW_PLUGIN_URL"
