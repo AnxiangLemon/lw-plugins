@@ -1,4 +1,4 @@
-"""与 Go 共用协议样例；用临时 WS 服务验证，不读取真实端点或发送微信消息。"""
+"""与 Go、Rust 共用协议样例；用临时 WS 服务验证，不读取真实端点或发送微信消息。"""
 import asyncio
 import json
 import os
@@ -10,6 +10,7 @@ import websockets
 from lwplugin import (ALL_EVENTS, Event, Plugin, PluginError, MESSAGE_FILTER,
                       at_segment, text_segment, image_segment, voice_segment,
                       video_segment, file_segment, wechat_segment, load_endpoint)
+from lwplugin.client import PROTOCOL_VERSION
 from lwplugin.wechat import result
 
 FIXTURE = json.loads((Path(__file__).resolve().parents[2] / 'go/testdata/sdk-contract.json').read_text(encoding='utf-8'))
@@ -22,6 +23,7 @@ class ContractTests(unittest.TestCase):
                     voice_segment('AA==', 4, 1000), video_segment('AA==', 'AQ=='),
                     file_segment('AA==', '说明.txt'), wechat_segment('msg.send_text_message', {'content':'你好'})]
         self.assertEqual(segments, FIXTURE['segments'])
+        self.assertEqual(PROTOCOL_VERSION, FIXTURE['event']['v'])
         event = Event(FIXTURE['event'])
         self.assertEqual(event.trace_id, 'trace-1')
         self.assertEqual(event.call_id, 'call-1')

@@ -15,6 +15,8 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+const ProtocolVersion = 2
+
 var ErrNotConnected = errors.New("插件尚未连接宿主")
 
 // Config 使用标准库类型，不依赖应用框架。OnEvent 按接收顺序串行调用，
@@ -225,7 +227,7 @@ func (c *Client) session(parent context.Context) (sessionErr error) {
 		}
 	}()
 	conn.SetReadDeadline(time.Now().Add(c.cfg.HandshakeTimeout))
-	if err = c.write(ctx, conn, map[string]any{"v": 2, "type": "hello", "plugin_id": c.cfg.ID, "title": c.cfg.Title, "version": c.cfg.Version, "description": c.cfg.Description}); err != nil {
+	if err = c.write(ctx, conn, map[string]any{"v": ProtocolVersion, "type": "hello", "plugin_id": c.cfg.ID, "title": c.cfg.Title, "version": c.cfg.Version, "description": c.cfg.Description}); err != nil {
 		return err
 	}
 	_, raw, err := conn.ReadMessage()
@@ -255,7 +257,7 @@ func (c *Client) session(parent context.Context) (sessionErr error) {
 			return &RPCError{Code: "unsupported_event", Message: fmt.Sprintf("宿主不支持事件 %s，请更新宿主", want)}
 		}
 	}
-	if err = c.write(ctx, conn, map[string]any{"v": 2, "type": "subscribe", "events": c.cfg.Events, "filter": c.cfg.Filter}); err != nil {
+	if err = c.write(ctx, conn, map[string]any{"v": ProtocolVersion, "type": "subscribe", "events": c.cfg.Events, "filter": c.cfg.Filter}); err != nil {
 		return err
 	}
 	// 先完成订阅再触发 OnConnect；重连核对期间收到的事件会排队处理。
@@ -465,7 +467,7 @@ func (c *Client) Request(ctx context.Context, method string, params any, out any
 	if params == nil {
 		params = map[string]any{}
 	}
-	return c.request(ctx, map[string]any{"v": 2, "type": "api.call", "method": method, "params": params}, out)
+	return c.request(ctx, map[string]any{"v": ProtocolVersion, "type": "api.call", "method": method, "params": params}, out)
 }
 func (c *Client) request(parent context.Context, value map[string]any, out any) error {
 	ctx, cancel := context.WithTimeout(parent, c.cfg.RequestTimeout)
@@ -532,7 +534,7 @@ func (c *Client) Log(ctx context.Context, level, message string) error {
 	if conn == nil {
 		return ErrNotConnected
 	}
-	err := c.write(ctx, conn, map[string]any{"v": 2, "type": "log", "level": level, "message": message})
+	err := c.write(ctx, conn, map[string]any{"v": ProtocolVersion, "type": "log", "level": level, "message": message})
 	if err != nil && !errors.Is(err, ctx.Err()) {
 		conn.Close()
 	}

@@ -1,9 +1,9 @@
-name: Go SDK
+name: Plugin SDK contracts
 on:
   push:
-    paths: ['ws/go/**', '.github/workflows/go.yml']
+    paths: ['ws/go/**', 'ws/python/**', 'ws/rust/**', '.github/workflows/go.yml']
   pull_request:
-    paths: ['ws/go/**', '.github/workflows/go.yml']
+    paths: ['ws/go/**', 'ws/python/**', 'ws/rust/**', '.github/workflows/go.yml']
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,3 +18,19 @@ jobs:
           cache-dependency-path: 'ws/go/go.sum'
       - run: go test -race ./...
       - run: go vet ./...
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ./ws/python
+      - run: python -m unittest discover -s ws/python/tests
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked --manifest-path ws/rust/Cargo.toml

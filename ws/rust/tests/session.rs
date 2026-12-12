@@ -6,6 +6,45 @@ use serde_json::{Value, json};
 use tokio::{net::TcpListener, time::timeout};
 use tokio_tungstenite::{accept_hdr_async, tungstenite::Message};
 
+fn contract() -> Value {
+    serde_json::from_str(include_str!("../../go/testdata/sdk-contract.json")).unwrap()
+}
+
+#[test]
+fn shared_protocol_and_event_catalog() {
+    use lw_plugin_client::{PROTOCOL_VERSION, events::*};
+    let fixture = contract();
+    assert_eq!(fixture["event"]["v"], PROTOCOL_VERSION);
+    let mut names = [
+        MESSAGE_RECEIVED,
+        MESSAGE_SENT,
+        ACCOUNT_ONLINE,
+        ACCOUNT_OFFLINE,
+        WECHAT_MESSAGE_RECEIVED,
+        WECHAT_MESSAGE_SENT,
+        WECHAT_MESSAGE_OBSERVED,
+        WECHAT_MESSAGE_FILTER,
+        WECHAT_CALL_UPDATED,
+        WECHAT_GROUP_REFRESH_HINT,
+        WECHAT_SYNC_HINT,
+        TELEGRAM_CALLBACK_QUERY,
+        TELEGRAM_EDITED_MESSAGE,
+        TELEGRAM_MY_CHAT_MEMBER,
+        TELEGRAM_CHAT_MEMBER,
+        TELEGRAM_CHAT_JOIN_REQUEST,
+        TELEGRAM_MESSAGE_REACTION,
+    ];
+    let mut expected: Vec<&str> = fixture["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|name| name.as_str().unwrap())
+        .collect();
+    expected.sort_unstable();
+    names.sort_unstable();
+    assert_eq!(names.as_slice(), expected);
+}
+
 #[test]
 fn endpoint_policy_and_discovery() {
     let local = Plaintext::Loopback;
@@ -63,14 +102,14 @@ async fn session_negotiates_and_routes_frames() {
                 serde_json::from_str(ws.next().await.unwrap().unwrap().to_text().unwrap()).unwrap();
             assert_eq!(
                 subscribe,
-                json!({"v":2,"type":"subscribe","events":["message.received"],"filter":{"platforms":["wechat"]}})
+                json!({"v":2,"type":"subscribe","events":["message.received","message.sent"],"filter":{"platforms":["wechat"]}})
             );
             for id in ["early-1", "early-2"] {
                 let event = json!({"v":2,"type":"event","event":"message.received","event_id":id});
                 ws.send(Message::Text(event.to_string())).await.unwrap();
             }
             ws.send(Message::Text(
-                json!({"v":2,"type":"subscribe.ok","events":["message.received"]}).to_string(),
+                json!({"v":2,"type":"subscribe.ok","events":["message.received","message.sent"]}).to_string(),
             ))
             .await
             .unwrap();
@@ -82,8 +121,8 @@ async fn session_negotiates_and_routes_frames() {
             assert_eq!(call["params"], json!({"account_id":"test-bot","file_id":"test-file"}));
             let download = "A".repeat(5 * 1024 * 1024);
             for frame in [
-                json!({"v":2,"type":"event","event":"message.received","event_id":"e1","id":18446744073709551615u64}),
-                json!({"v":2,"type":"api.result","req_id":call["req_id"],"ok":true,"data":{"base64":download}}),
+                contract()["event"].clone(),
+                json!({"v":2,"type":"api.result","req_id":call["req_id"],"ok":true,"data":{"base64":download,"receipt":contract()["result"]}}),
             ] {
                 ws.send(Message::Text(frame.to_string())).await.unwrap();
             }
@@ -99,7 +138,7 @@ async fn session_negotiates_and_routes_frames() {
                 version: "0.1.0",
             },
             Subscription {
-                events: &["message.received"],
+                events: &["message.received", "message.sent"],
                 filter: Some(json!({"platforms":["wechat"]})),
             },
             ConnectOptions::default(),
@@ -118,9 +157,11 @@ async fn session_negotiates_and_routes_frames() {
         }
         let event = session.recv().await.unwrap().unwrap();
         assert_eq!(event["type"], "event");
-        assert_eq!(event["id"].as_u64(), Some(u64::MAX));
+        assert_eq!(event, contract()["event"]);
+        assert_eq!(event["future"]["value"].as_u64(), Some(u64::MAX));
         let result = session.recv().await.unwrap().unwrap();
         assert_eq!(result["req_id"], request);
+        assert_eq!(result["data"]["receipt"], contract()["result"]);
         assert_eq!(result["data"]["base64"].as_str().unwrap().len(), 5 * 1024 * 1024);
         assert!(session.recv().await.is_err());
         host.await.unwrap();

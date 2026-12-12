@@ -43,7 +43,7 @@ python -m unittest discover -s ws/python/tests -v
 python -m unittest discover -s apps/wechat-panel/tests -v
 ```
 
-SDK 测试覆盖连接生命周期、事件确认、业务调用和幂等。Go / Python 共用 `ws/go/testdata/sdk-contract.json`，扩展协议时同步更新实现和[协议对照](sdk-parity.md)。面板和目录生成器的测试使用本地模拟数据，维护流程见[面板指南](../apps/wechat-panel/README.md#目录更新与测试)。
+SDK 测试覆盖连接生命周期、事件确认、业务调用和幂等。Go、Python、Rust 共用 `ws/go/testdata/sdk-contract.json` 校验协议版本、公开事件、回执和大整数。Rust 使用本地 WebSocket 模拟宿主验证接收结果，Go 和 Python 还对照消息段与端点解析。修改任一 SDK 或共享样例都会触发三套 CI 测试。扩展协议时同步更新实现和[协议对照](sdk-parity.md)。面板和目录生成器的测试使用本地模拟数据，维护流程见[面板指南](../apps/wechat-panel/README.md#目录更新与测试)。
 
 ### Go SDK
 

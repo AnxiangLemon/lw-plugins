@@ -79,7 +79,7 @@ func (c *Client) action(ctx context.Context, payload map[string]any, key, accoun
 	if key == "" {
 		key = NewKey()
 	}
-	payload["v"], payload["type"], payload["idempotency_key"] = 2, "action", key
+	payload["v"], payload["type"], payload["idempotency_key"] = ProtocolVersion, "action", key
 	var result Result
 	err := c.request(ctx, payload, &result)
 	if err != nil {

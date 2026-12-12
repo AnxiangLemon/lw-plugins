@@ -73,6 +73,7 @@
     }
   ],
   "event": {
+    "v": 2,
     "type": "event",
     "event": "message.sent",
     "event_id": "same-id",

@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -40,7 +41,7 @@ func contract(t *testing.T) contractFixture {
 	return value
 }
 
-// 与 Python 共用样例，防止某个语言只在自己的模拟器中通过。
+// 与 Python、Rust 共用样例，防止某个语言只在自己的模拟器中通过。
 func TestSharedEventsMediaAndFutureFields(t *testing.T) {
 	f := contract(t)
 	events := AllEvents()
@@ -65,6 +66,9 @@ func TestSharedEventsMediaAndFutureFields(t *testing.T) {
 	}
 	var raw map[string]any
 	_ = Decode(event.Raw, &raw)
+	if raw["v"] != json.Number(strconv.Itoa(ProtocolVersion)) {
+		t.Fatal("协议版本不同")
+	}
 	if raw["future"].(map[string]any)["value"].(json.Number).String() != "18446744073709551615" {
 		t.Fatal("大整数丢失")
 	}
