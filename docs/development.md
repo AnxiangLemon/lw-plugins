@@ -1,6 +1,6 @@
 # 开发与调试
 
-[仓库首页](../README.md) · [插件开发](plugin-development.md) · [SDK 对照](sdk-parity.md) · [接口面板](../apps/wechat-panel/README.md)
+[仓库首页](../README.md) · [插件开发](plugin-development.md) · [SDK 对照](sdk-parity.md)
 
 本页包含仓库目录、测试、调用调试和 Python SDK 打包命令。插件侧的构建和模拟测试使用本仓库即可完成。
 
@@ -8,11 +8,6 @@
 
 ```text
 lw-plugins/
-├── apps/
-│   └── wechat-panel/       # Python 应用与操作指南
-│       ├── static/         # 面板静态资源与 catalog.json
-│       ├── tests/          # 目录生成、面板与宿主联调测试
-│       └── tools/          # catalog.json 生成工具
 ├── docs/                   # 开发、微信业务、群事件和维护文档
 └── ws/
     ├── go/                 # Go SDK、Echo 示例及共用协议测试数据
@@ -27,23 +22,20 @@ lw-plugins/
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e './ws/python[panel]'
+python -m pip install -e ./ws/python
 ```
 
 SDK 当前版本为 2.4.1，要求 Python 3.9+、`websockets>=12,<16` 和宿主 WS 协议 v2。可编辑安装直接使用 `ws/python/lwplugin/` 下的源码。更新 SDK 后重启正在运行的插件进程。
 
-只安装基础 SDK 可使用 `python -m pip install -e ./ws/python`。
-
 ## 运行测试
 
-### Python SDK 与接口面板
+### Python SDK
 
 ```powershell
 python -m unittest discover -s ws/python/tests -v
-python -m unittest discover -s apps/wechat-panel/tests -v
 ```
 
-SDK 测试覆盖连接生命周期、事件确认、业务调用和幂等。Go、Python、Rust 共用 `ws/go/testdata/sdk-contract.json` 校验协议版本、公开事件、回执和大整数。Rust 使用本地 WebSocket 模拟宿主验证接收结果，Go 和 Python 还对照消息段与端点解析。修改任一 SDK 或共享样例都会触发三套 CI 测试。扩展协议时同步更新实现和[协议对照](sdk-parity.md)。面板和目录生成器的测试使用本地模拟数据，维护流程见[面板指南](../apps/wechat-panel/README.md#目录更新与测试)。
+SDK 测试覆盖连接生命周期、事件确认、业务调用和幂等。Go、Python、Rust 共用 `ws/go/testdata/sdk-contract.json` 校验协议版本、公开事件、回执和大整数。Rust 使用本地 WebSocket 模拟宿主验证接收结果，Go 和 Python 还对照消息段与端点解析。修改任一 SDK 或共享样例都会触发三套 CI 测试。扩展协议时同步更新实现和[协议对照](sdk-parity.md)。`ws/python/tests/host_flow_client.py` 由宿主仓库的联调测试启动，不单独运行。
 
 ### Go SDK
 
@@ -69,13 +61,13 @@ cargo test --locked --manifest-path ws/rust/Cargo.toml --all-targets
 
 ## 调试插件
 
-1. 先运行 `python apps/wechat-panel/wechat_panel.py --demo`，确认 Python 依赖与面板可正常启动。
+1. 先运行 `python -c "import lwplugin; print(lwplugin.__version__)"`，确认 SDK 已安装。
 2. 连接实际宿主时，显式指定其 `plugin-endpoint.json`，并在宿主中允许插件 ID 接入。
 3. 查看插件终端中的连接、订阅日志和 traceback；宿主日志可按插件 ID、请求 ID 或 `call_id` 检索。
 4. 收不到消息时，检查在线账号、事件名称、过滤条件和宿主 prefilter。
 5. 业务调用失败时检查 `status` / `error`。等待超时后查询原回执，保留幂等键。
 
-模拟模式用于检验协议和调用流程，实际账号的可用方法、权限与业务结果由宿主和所连接服务决定。面板启动方式见[面板指南](../apps/wechat-panel/README.md)，事件和调用语义见 [Python SDK](../ws/python/README.md)。
+实际账号的可用方法、权限与业务结果由宿主和所连接服务决定。事件和调用语义见 [Python SDK](../ws/python/README.md)。
 
 ## 构建安装包
 
@@ -83,13 +75,13 @@ cargo test --locked --manifest-path ws/rust/Cargo.toml --all-targets
 python -m pip wheel ./ws/python --no-deps --wheel-dir dist
 ```
 
-生成的 wheel 包含 `lwplugin` 与 MIT 许可证，可在其他 Python 环境中安装。插件示例和面板静态资源在源码仓库中维护，运行面板请使用完整仓库。本项目尚未向 PyPI 发布，请从本仓库或自行构建的 wheel 安装。
+生成的 wheel 包含 `lwplugin` 与 MIT 许可证，可在其他 Python 环境中安装。插件示例在源码仓库中维护。本项目尚未向 PyPI 发布，请从本仓库或自行构建的 wheel 安装。
 
 ## 插件能力与宿主内部封装
 
 插件以宿主 `wechat.methods` 返回的命名方法为准，通过 Go/Python/Rust SDK 的 `Call/call` 提交。宿主校验契约后调用业务路由，不依赖管理页是否使用对应 Rust Client 包装。不能用“主程序没有直接调用”判断插件业务接口可以删除。
 
-维护接口时同时核对宿主方法目录、参数契约、面板目录和插件示例。仅调整 Rust 内部包装不应改变插件方法名、权限或回执语义。新增接口后用本地模拟服务验证提交、查询与错误结果；未连接真实业务服务的测试不代表业务已实测。
+维护接口时同时核对宿主方法目录、参数契约和插件示例。仅调整 Rust 内部包装不应改变插件方法名、权限或回执语义。新增接口后用本地模拟服务验证提交、查询与错误结果；未连接真实业务服务的测试不代表业务已实测。
 
 ## 贡献约定
 

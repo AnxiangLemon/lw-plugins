@@ -94,4 +94,4 @@ async def drop_blocked(event):
 
 ## 不连接账号的开发方式
 
-安装 `panel` 可选依赖后，运行 `python apps/wechat-panel/wechat_panel.py --demo`，即可通过模拟账号检查字段、调用片段和 JSON 结果。SDK 与面板的自动化测试也只使用本地模拟服务，运行命令见[开发与调试](development.md#运行测试)。
+SDK 的自动化测试只使用本地模拟服务，无需实际宿主或账号，运行命令见[开发与调试](development.md#运行测试)。
