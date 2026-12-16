@@ -1,6 +1,6 @@
 # lwplugin Python SDK
 
-[返回仓库首页](../../README.md) · [Go/Python 协议对照](../../docs/sdk-parity.md) · [微信业务调用](../../docs/wechat-business.md) · [接口面板](../../apps/wechat-panel/README.md) · [开发与测试](../../docs/development.md)
+[返回仓库首页](../../README.md) · [Go/Python 协议对照](../../docs/sdk-parity.md) · [微信业务调用](../../docs/wechat-business.md) · [开发与测试](../../docs/development.md)
 
 `lwplugin` 是 LW Tools 的异步 WS 插件客户端 SDK，当前版本 **2.4.1**，要求 Python 3.9+、`websockets>=12,<16` 和宿主协议 v2。源码、安装配置、测试和可运行示例均在本仓库维护。
 
@@ -9,11 +9,7 @@
 在仓库根目录执行：
 
 ```powershell
-# 基础 SDK：适用于 Echo、Assistant 和业务调用示例
 python -m pip install -e ./ws/python
-
-# 同时安装面板依赖
-python -m pip install -e './ws/python[panel]'
 ```
 
 `-e` 表示可编辑安装；部署时也可执行 `python -m pip install ./ws/python` 安装普通副本。安装配置见 [pyproject.toml](pyproject.toml)，SDK 代码位于 [lwplugin/](lwplugin/)。
@@ -24,10 +20,7 @@ python -m pip install -e './ws/python[panel]'
 
 ```powershell
 python -c "import lwplugin; print(lwplugin.__version__)"
-python apps/wechat-panel/wechat_panel.py --demo
 ```
-
-模拟面板打开 <http://127.0.0.1:8765>。此模式需要 `panel` 可选依赖，无需实际宿主或账号。
 
 ## 连接宿主
 
@@ -49,7 +42,6 @@ SDK 优先使用显式参数或环境变量；自动发现先找入口脚本同�
 | [Echo](examples/echo.py) | `python ws/python/examples/echo.py` | 回复收到的文本，验证事件与发送链路 |
 | [Assistant](examples/assistant.py) | `python ws/python/examples/assistant.py` | 命令路由、历史查询、账号状态和定时播报 |
 | [微信业务](examples/wechat_business.py) | `python ws/python/examples/wechat_business.py` | 查询微信业务能力，演示统一调用 |
-| [微信接口面板](../../apps/wechat-panel/README.md) | `python apps/wechat-panel/wechat_panel.py` | 在 `127.0.0.1:8765` 调试消息与接口，依赖 `panel` 可选包 |
 
 Echo 使用 `LWPLUGIN_ECHO_PREFIX` 配置回复前缀。Assistant 支持 `/ping`、`/slow`、`/history`、`/search`、`/accounts`、`/whoami`，定时播报使用 `LWPLUGIN_BROADCAST_ACCOUNT` 和 `LWPLUGIN_BROADCAST_PEER`。
 
@@ -246,7 +238,6 @@ print(call.status, call.call_id)
 
 ```powershell
 python -m unittest discover -s ws/python/tests -v
-python -m unittest discover -s apps/wechat-panel/tests -v
 ```
 
 测试使用本地模拟服务。SDK 采用 [MIT License](LICENSE)，完整打包流程见[开发与维护](../../docs/development.md#构建安装包)。

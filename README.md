@@ -1,6 +1,6 @@
 # LW Plugins
 
-LW Tools 的 WebSocket 插件仓库，提供 Go、Python、Rust 插件 SDK、示例和微信接口面板。
+LW Tools 的 WebSocket 插件仓库，提供 Go、Python、Rust 插件 SDK 与示例。
 
 ## 从这里开始
 
@@ -8,37 +8,23 @@ LW Tools 的 WebSocket 插件仓库，提供 Go、Python、Rust 插件 SDK、示
 | --- | --- |
 | 编写业务插件 | [开发入门](docs/plugin-development.md) · [Go SDK](ws/go/README.md) · [Python SDK](ws/python/README.md) · [Rust SDK](ws/rust/README.md) |
 | 验证 WebSocket 连接和消息回复 | [运行 Python 示例](#运行-python-示例) |
-| 调试微信接口 | [微信接口面板](apps/wechat-panel/README.md) · [微信业务调用](docs/wechat-business.md) |
-| 运行测试或维护面板接口目录 | [开发与调试](docs/development.md) · [更新接口目录](apps/wechat-panel/README.md#目录更新与测试) |
+| 调用微信业务接口 | [微信业务调用](docs/wechat-business.md) |
+| 运行测试 | [开发与调试](docs/development.md) |
 
 ## 项目目录
 
 | 目录 | 内容 |
 | --- | --- |
-| `apps/wechat-panel/` | 微信接口面板及其测试、静态资源和维护脚本 |
 | `ws/` | Go、Python、Rust 插件 SDK 与示例 |
 | `docs/` | 跨语言的插件开发、协议对照和仓库维护指南 |
 
-## 快速体验微信接口面板
+## 运行 Python 示例
 
-以下命令使用 PowerShell，需要 Python 3.9+ 和 Git。
+以下命令使用 PowerShell，需要 Python 3.9+ 和 Git。Linux / macOS 使用 `source .venv/bin/activate` 激活虚拟环境，其余步骤相同。
 
 ```powershell
 git clone https://github.com/AnxiangLemon/lw-plugins.git
 cd lw-plugins
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e './ws/python[panel]'
-python apps/wechat-panel/wechat_panel.py --demo
-```
-
-打开 <http://127.0.0.1:8765> 即可查看模拟消息、填写接口参数并检查调用结果，不需要运行实际宿主。按 `Ctrl+C` 停止。Linux / macOS 使用 `source .venv/bin/activate` 激活虚拟环境，其余步骤相同。
-
-## 运行 Python 示例
-
-在本仓库根目录执行。已按[快速体验](#快速体验微信接口面板)安装 SDK 时，可以直接[连接宿主](#连接宿主)。只运行 Echo 等示例时，安装基础 SDK 即可。
-
-```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ./ws/python

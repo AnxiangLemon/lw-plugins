@@ -1,24 +1,24 @@
 # 微信业务插件开发
 
-[返回 README](../README.md) · [接口面板](../apps/wechat-panel/README.md) · [开发与维护](development.md)
+[返回 README](../README.md) · [开发与维护](development.md)
 
 本指南介绍 WS 插件的微信业务调用方式（以 Python 为例，Go / Rust SDK 语义相同）。运行前请按 [README](../README.md) 安装兼容微信插件协议 v2 的宿主和 `lwplugin` SDK。
 
 ## 接口与参数
 
-本仓库的[接口目录](../apps/wechat-panel/static/catalog.json)包含 174 个业务方法，可在面板中查看参数、嵌套 schema 与调用代码。实际可用方法以当前宿主返回的能力列表为准。
+可用方法以当前宿主 `wechat.methods` 返回的能力列表为准。
 
 - 参数使用服务原字段名，例如 `toWxid`、`chatRoomId`、`base64`、`voiceTime`，不转换旧参数别名。
 - 登录、授权和内部消息同步由宿主管理。插件订阅 `wechat.message.received` 接收消息，无需调用 `/Msg/Sync`。
 - 媒体输入需符合服务要求的编码和格式。示例中的 `AA==` 仅用于模拟，宿主不负责自动转码。
 
-当前目录对齐 lwsapi v1.0.13，包括 Emoji 自定义表情与表情商店、CDN 文件/视频/朋友圈/收藏 HTML、公众号、小程序查询、OpenIM 与 TenPay。Finder 使用 `finder.operations/schema/build/decode/invoke`；Invoke 参数为 `{"operation":"FinderInit","request":{}}`，操作参数先查 Schema，PB 64 位整数用字符串。服务端公开工具入口可不登录；插件调用仍通过宿主账号范围的账本。
+当前接口对齐 lwsapi v1.0.13，包括 Emoji 自定义表情与表情商店、CDN 文件/视频/朋友圈/收藏 HTML、公众号、小程序查询、OpenIM 与 TenPay。Finder 使用 `finder.operations/schema/build/decode/invoke`；Invoke 参数为 `{"operation":"FinderInit","request":{}}`，操作参数先查 Schema，PB 64 位整数用字符串。服务端公开工具入口可不登录；插件调用仍通过宿主账号范围的账本。
 
 公众号关注传 `bizUserName`，视频不再传 `playLength`，语音 `voiceTime` 单位毫秒。`enabled:false`、备注 `""` 和标签 `[]` 表示明确关闭或清空，不要省略。普通群和企业互通群分别使用 `@chatroom`、`@im.chatroom`，企业联系人 `@openim` 不是群 ID。
 
 文件可先 `cdn.get_dns` 再调用 `msg.send_file`，参数为 `toWxid`、`fileName`、`base64`。也可使用 Python `file_segment(base64, file_name)` / `video_segment(base64, cover_base64)` 通过 `wx.send` 发送；视频时长由 MP4 解析。上传成功与发送成功分开判断，分步发送时原样配对上传结果的 `fileId`、`aesKey` 和明文 `rawSize`。
 
-文件和视频正文最大 32 MiB，封面最大 5 MiB，语音最大 2 MiB。Base64 编码会增加约三分之一体积，宿主按完整 JSON 消息计算 WS 大小。新版宿主的 WS 请求与面板默认容量为 64 MiB。Python WS 接收上限为 128 MiB，可容纳下载结果中 `data` 和 `raw` 的两份原文。媒体格式与更细限制见面板字段说明。
+文件和视频正文最大 32 MiB，封面最大 5 MiB，语音最大 2 MiB。Base64 编码会增加约三分之一体积，宿主按完整 JSON 消息计算 WS 大小。新版宿主的 WS 请求默认容量为 64 MiB。Python WS 接收上限为 128 MiB，可容纳下载结果中 `data` 和 `raw` 的两份原文。媒体格式与更细限制以服务端接口文档为准。
 
 收到 `Message too long` 时，在 LW Tools 的「插件 → WS 插件 → 服务设置」将「消息大小上限（字节）」设为 `67108864`（64 MiB）。保存会重启运行中的 WS 服务，启用自动重连的插件会重新接入。使用旧版宿主时，完全退出应用，在数据目录的 `config/lwcli.toml` 中将 `[plugin_ws]` 的 `max_frame_bytes` 改为 `67108864`，再启动应用。显式保存的上限会继续生效。
 
@@ -95,6 +95,6 @@ for row in page["items"]:
 
 ## 验证示例
 
-SDK、面板和目录生成器均可使用本仓库的本地模拟测试验证，无需实际账号。命令和覆盖范围见[开发与调试](development.md#运行测试)。
+SDK 可使用本仓库的本地模拟测试验证，无需实际账号。命令和覆盖范围见[开发与调试](development.md#运行测试)。
 
 Emoji 的同步游标、版本字段及 Base64 业务数据按服务返回值原样传入；`emoji.get_pack_download.token` 是表情商店业务字段。上传与收藏操作不会自动发送表情消息。VoIP 由专用语音插件通过 `wechat.voip.ilink_context` / `wechat.voip.ilink_rpc` 接入；CDN DNS Relay 的 Prepare/Complete 由宿主管理，通用业务目录不暴露这些内部流程。

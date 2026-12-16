@@ -25,7 +25,7 @@
 | 宿主诊断日志 | `Log(ctx, level, message)` | `await log(message, level)` |
 | 随机幂等键 | `NewKey()` | `new_key()` |
 
-微信方法目录由 `wechat.methods` 动态返回。当前仓库面板内置 174 个公开命名方法，两端均通过 `Call/call` 和 `Submit/submit` 原样调用，包括群管理、媒体和支付相关方法。SDK 不复制各业务方法的薄包装函数，因此宿主增加方法时通常无须更新 SDK。业务参数、权限、逐项返回状态仍以服务端文档和实际宿主支持为准。支付相关路径只做模拟回归，没有实际支付验证。
+微信方法目录由 `wechat.methods` 动态返回。两端均通过 `Call/call` 和 `Submit/submit` 原样调用，包括群管理、媒体和支付相关方法。SDK 不复制各业务方法的薄包装函数，因此宿主增加方法时通常无须更新 SDK。业务参数、权限、逐项返回状态仍以服务端文档和实际宿主支持为准。支付相关路径只做模拟回归，没有实际支付验证。
 
 以下 RPC 可通过 SDK 的通用请求接口直接调用。
 
@@ -146,7 +146,6 @@ Python 2.4.0 中完整 URL 未指定端口时按 WS 标准使用 80/443，代替
 ```powershell
 # 仓库根目录
 python -m unittest discover -s ws/python/tests -v
-python -m unittest discover -s apps/wechat-panel/tests -v
 
 cd ws/go
 go test -race ./...
@@ -159,9 +158,9 @@ go vet ./...
 
 ## 本次验证记录
 
-- Windows / Python 3.14：45 项 SDK 测试及 13 项面板/目录测试通过。
+- Windows / Python 3.14：45 项 SDK 测试通过。
 - websockets 12.0、13.1、14.2、15.0.1：在临时依赖目录验证连接、认证、事件顺序、错误和重连兼容；没有替换用户全局依赖。
 - Go：SDK `go test -race ./...`、`go vet ./...` 和现有群管家测试通过。
-- 真实 Rust 宿主 + 模拟业务服务：Python 164 个接口入口、示例和重连回执通过；Go 群提示、完整名单差集和 SQLite 入退群日志链路通过。
+- 真实 Rust 宿主 + 模拟业务服务：Python 示例和重连回执通过；Go 群提示、完整名单差集和 SQLite 入退群日志链路通过。
 - Python wheel 构建、干净目录安装及导出检查通过；包内没有测试图片、真实端点或编译产物。测试 wheel 仅在临时目录生成，未上传包仓库。
 - Python 2.4.1 在 Windows Python 3.9、3.13 与 3.14 上通过 SDK 回归，覆盖跨事件循环启动和断线恢复。
