@@ -262,13 +262,13 @@ class Plugin:
         return Calls(self, account_id, self._event_platform.get() if platform is None else platform)
 
     def filter(self, handler):
-        """显式参与微信过滤链；返回 plugin.stop(reason) 拦截后续插件。"""
+        """显式参与微信过滤链，返回 plugin.stop() 拦截后续插件。"""
         self._filters.append(handler)
         return handler
 
     @staticmethod
-    def stop(reason=""):
-        return {"stop": True, "reason": reason}
+    def stop():
+        return {"stop": True}
 
     # ── 注册处理函数 ──
 

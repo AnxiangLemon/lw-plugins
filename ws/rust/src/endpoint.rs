@@ -5,8 +5,6 @@ use serde::Deserialize;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
 use url::{Host, Url};
 
-pub const DEFAULT_URL: &str = "ws://127.0.0.1:9810";
-
 /// Controls which addresses may receive the plugin token over plaintext WebSocket.
 #[derive(Clone, Copy)]
 pub enum Plaintext {
@@ -75,7 +73,7 @@ impl Endpoint {
         let data = fs::read(path.as_ref()).context("无法读取插件端点文件")?;
         let discovery: Discovery = serde_json::from_slice(&data).context("插件端点文件格式无效")?;
         ensure!(discovery.port != 0, "插件端点端口必须在 1..65535 范围内");
-        let mut url = Url::parse(DEFAULT_URL)?;
+        let mut url = Url::parse("ws://127.0.0.1")?;
         let host = discovery.host.trim();
         if !host.is_empty() {
             let ipv6 = host.parse::<std::net::Ipv6Addr>().ok();

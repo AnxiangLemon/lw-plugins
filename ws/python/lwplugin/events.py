@@ -230,8 +230,8 @@ def voice_segment(base64: str, voice_type: int, voice_time: int) -> Dict[str, An
     """语音类型和时长单位遵循当前服务端文档，SDK 不转码。"""
     return {"type":"voice","data":{"base64":base64,"type":voice_type,"voiceTime":voice_time}}
 
-def video_segment(base64: str, image_base64: str, play_length: Optional[int] = None) -> Dict[str, Any]:
-    """传视频和封面内容；旧 play_length 参数保留兼容，但不再发送给服务。"""
+def video_segment(base64: str, image_base64: str) -> Dict[str, Any]:
+    """传视频和封面内容，时长由服务端从视频中读取。"""
     return {"type":"video","data":{"base64":base64,"imageBase64":image_base64}}
 
 def wechat_segment(method: str, params: Dict[str, Any]) -> Dict[str, Any]:

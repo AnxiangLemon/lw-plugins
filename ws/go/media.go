@@ -33,7 +33,7 @@ func Voice(encoded string, voiceType, voiceTime int) Segment {
 	return Segment{Type: "voice", Data: map[string]any{"base64": encoded, "type": voiceType, "voiceTime": voiceTime}}
 }
 
-// Video 传视频及封面 Base64；时长由服务读取，不再提交 playLength。
+// Video 传视频及封面 Base64，时长由服务端读取。
 func Video(encoded, cover string) Segment {
 	return Segment{Type: "video", Data: map[string]string{"base64": encoded, "imageBase64": cover}}
 }

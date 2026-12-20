@@ -9,16 +9,13 @@ import (
 )
 
 const (
-	// 旧常量保持微信专用语义；新代码建议明确写 WechatMessageReceived。
-	MessageReceived        = "wechat.message.received"
-	MessageSent            = "wechat.message.sent"
-	WechatMessageReceived  = MessageReceived
-	WechatMessageSent      = MessageSent
-	WechatMessageObserved  = "wechat.message.observed"
-	GenericMessageReceived = "message.received"
-	GenericMessageSent     = "message.sent"
-	MessageFilter          = "wechat.message.filter"
-	CallUpdated            = "wechat.call.updated"
+	WechatMessageReceived   = "wechat.message.received"
+	WechatMessageSent       = "wechat.message.sent"
+	WechatMessageObserved   = "wechat.message.observed"
+	GenericMessageReceived  = "message.received"
+	GenericMessageSent      = "message.sent"
+	MessageFilter           = "wechat.message.filter"
+	CallUpdated             = "wechat.call.updated"
 	AccountOnline           = "account.online"
 	AccountOffline          = "account.offline"
 	GroupRefreshHint        = "wechat.group.refresh_hint"

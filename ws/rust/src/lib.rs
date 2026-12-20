@@ -2,7 +2,7 @@
 
 mod endpoint;
 
-pub use endpoint::{DEFAULT_URL, Endpoint, Plaintext};
+pub use endpoint::{Endpoint, Plaintext};
 
 use std::{collections::VecDeque, time::Duration};
 

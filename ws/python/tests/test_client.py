@@ -47,7 +47,9 @@ class ImageFileTests(unittest.TestCase):
                 json.dumps({"host": "127.0.0.1", "port": 12345, "token": "fixture"}), encoding="utf-8"
             )
             with patch.dict(os.environ, {}, clear=True), patch.object(sys, "argv", [str(script)]), patch("lwplugin.endpoint.Path.cwd", return_value=root):
-                self.assertEqual(load_endpoint().port, 12345)
+                endpoint = load_endpoint()
+                self.assertEqual(endpoint.port, 12345)
+                self.assertEqual(endpoint.url, "ws://127.0.0.1:12345/")
                 # 显式的错误环境变量不能悄悄连接其他工作目录中的宿主。
                 with patch.dict(os.environ, {"LW_PLUGIN_ENDPOINT_FILE": str(root / "missing.json")}):
                     with self.assertRaises(EndpointNotFound):

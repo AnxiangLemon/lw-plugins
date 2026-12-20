@@ -76,7 +76,7 @@ print(receipt.status)
 - `error.ref` 立即返回给原请求；传输失败保留幂等键。成功回调与 ACK 分开记录，去重包含事件名。
 - 订阅确认和初始化有超时；无处理器时订阅 `[]`，关闭立即结束重连等待。群提示及持久化事件在接收帧时确定处理顺序。
 
-没有新增依赖。完整端口兼容变化、SDK 对照与源码发布注意事项见[协议对照](../../docs/sdk-parity.md)。
+没有新增依赖。端点解析规则、SDK 对照与源码发布注意事项见[协议对照](../../docs/sdk-parity.md)。
 
 ## 群监控支持（与 Go SDK 对齐）
 
@@ -216,7 +216,7 @@ print(call.status, call.call_id)
 
 ## 回执、重试与保留期
 
-微信文件和视频可使用 `file_segment(base64, file_name)`、`video_segment(base64, cover_base64)`，先通过 `cdn.get_dns` 初始化聊天 CDN；视频时长由服务读取。旧 `video_segment` 的第三个时长参数仍可传入，但不再发送。媒体、Finder 和业务参数迁移见[微信业务指南](../../docs/wechat-business.md)。
+微信文件和视频可使用 `file_segment(base64, file_name)`、`video_segment(base64, image_base64)`。先通过 `cdn.get_dns` 初始化聊天 CDN。视频时长由服务端读取。媒体、Finder 和业务参数见[微信业务指南](../../docs/wechat-business.md)。
 
 - 跨超时、重连和重试保存同一业务动作的幂等键；不同动作使用不同键。
 - 调用结果与完成事件可能先后交错，用 `call_id` 关联。超时只停止等待，应查询原回执。

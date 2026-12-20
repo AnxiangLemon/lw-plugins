@@ -69,7 +69,13 @@ fn endpoint_policy_and_discovery() {
 async fn session_negotiates_and_routes_frames() {
     timeout(Duration::from_secs(5), async {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = format!("ws://{}", listener.local_addr().unwrap());
+        let port = listener.local_addr().unwrap().port();
+        let file = tempfile::NamedTempFile::new().unwrap();
+        fs::write(
+            file.path(),
+            json!({"port":port,"token":"bearer mock-token"}).to_string(),
+        )
+        .unwrap();
         let host = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.unwrap();
             let mut ws = accept_hdr_async(
@@ -113,23 +119,32 @@ async fn session_negotiates_and_routes_frames() {
             ))
             .await
             .unwrap();
+            let fixture = contract();
+            let rpc = fixture["rpc"].as_array().unwrap();
+            let info: Value =
+                serde_json::from_str(ws.next().await.unwrap().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(info["method"], "telegram.call");
+            assert!(rpc.contains(&info["method"]));
+            assert_eq!(info["params"], json!({"account_id":"test-bot","method":"getMe","params":{}}));
             let call: Value =
                 serde_json::from_str(ws.next().await.unwrap().unwrap().to_text().unwrap()).unwrap();
             assert_eq!(call["v"], 2);
             assert_eq!(call["type"], "api.call");
             assert_eq!(call["method"], "telegram.download_file");
+            assert!(rpc.contains(&call["method"]));
             assert_eq!(call["params"], json!({"account_id":"test-bot","file_id":"test-file"}));
             let download = "A".repeat(5 * 1024 * 1024);
             for frame in [
-                contract()["event"].clone(),
-                json!({"v":2,"type":"api.result","req_id":call["req_id"],"ok":true,"data":{"base64":download,"receipt":contract()["result"]}}),
+                fixture["event"].clone(),
+                json!({"v":2,"type":"api.result","req_id":info["req_id"],"ok":true,"data":{"id":42}}),
+                json!({"v":2,"type":"api.result","req_id":call["req_id"],"ok":true,"data":{"base64":download,"receipt":fixture["result"]}}),
             ] {
                 ws.send(Message::Text(frame.to_string())).await.unwrap();
             }
             ws.close(None).await.unwrap();
         });
 
-        let endpoint = Endpoint::new(&address, "bearer mock-token", Plaintext::Loopback).unwrap();
+        let endpoint = Endpoint::from_file(file.path(), Plaintext::Loopback).unwrap();
         let mut session = Session::connect(
             &endpoint,
             Manifest {
@@ -146,6 +161,10 @@ async fn session_negotiates_and_routes_frames() {
         .await
         .unwrap();
         assert_eq!(session.hello()["host_version"], "test");
+        let info = session
+            .send_telegram_call("test-bot", "getMe", json!({}))
+            .await
+            .unwrap();
         let request = session
             .send_telegram_download_file("test-bot", "test-file")
             .await
@@ -159,6 +178,9 @@ async fn session_negotiates_and_routes_frames() {
         assert_eq!(event["type"], "event");
         assert_eq!(event, contract()["event"]);
         assert_eq!(event["future"]["value"].as_u64(), Some(u64::MAX));
+        let bot = session.recv().await.unwrap().unwrap();
+        assert_eq!(bot["req_id"], info);
+        assert_eq!(bot["data"]["id"], 42);
         let result = session.recv().await.unwrap().unwrap();
         assert_eq!(result["req_id"], request);
         assert_eq!(result["data"]["receipt"], contract()["result"]);

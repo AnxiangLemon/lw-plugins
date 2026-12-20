@@ -70,6 +70,20 @@ class WireParityTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(PluginError) as raised:
             await plugin._context.reply(event, 'third')
         self.assertEqual(raised.exception.account_id, 'account')
+        self.assertEqual(plugin._action.await_args.kwargs['platform'], 'telegram')
+
+    async def test_telegram_rpc_contract(self):
+        plugin = Plugin('test.telegram')
+        plugin.api = AsyncMock(return_value={})
+        bot = plugin.telegram('test-bot')
+        await bot.call('getMe')
+        await bot.download_file('test-file')
+        self.assertEqual([call.args for call in plugin.api.await_args_list], [
+            ('telegram.call', {'account_id':'test-bot', 'method':'getMe', 'params':{}}),
+            ('telegram.download_file', {'account_id':'test-bot', 'file_id':'test-file'}),
+        ])
+        for call in plugin.api.await_args_list:
+            self.assertIn(call.args[0], FIXTURE['rpc'])
 
     async def test_header_auth_error_ref_and_all_rpc_names(self):
         observed = []
@@ -205,7 +219,7 @@ class WireParityTests(unittest.IsolatedAsyncioTestCase):
         @plugin.filter
         async def decide(event):
             self.assertEqual(plugin.calls(event.account_id).platform, 'wechat')
-            return plugin.stop('fixture')
+            return plugin.stop()
         await plugin._run_durable(Event({'event':MESSAGE_FILTER,'event_id':'f','cursor':3,'account':{'id':'wx','platform':'wechat'}}))
         self.assertEqual([c.args[0] for c in plugin.api.await_args_list], ['wechat.filters.decide','wechat.events.ack'])
         self.assertTrue(plugin.api.await_args_list[0].args[1]['stop'])
