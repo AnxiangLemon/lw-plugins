@@ -31,7 +31,7 @@
 
 | 命名空间 | 方法 | 用途 |
 | --- | --- | --- |
-| `platform` | `list`、`call` | 查询宿主可用的平台、调用指定平台支持的专用方法 |
+| `platform` | `list`、`info`、`call` | 列出可用平台、查询平台能力、调用平台专用方法 |
 | `accounts` | `list` | 账号展示信息和在线状态 |
 | `settings` | `get`、`set`、`all` | 当前插件自己的设置 |
 | `db` | `query_messages`、`list_peers`、`chat_stats` | 宿主保存的消息、会话和统计 |
@@ -39,7 +39,7 @@
 | `wechat.calls` | `get`、`find`、`detail`、`list`、`queue`、`wait` | 微信调用账本 |
 | `calls` | `get`、`find`、`detail`、`list`、`queue` | Telegram 等平台调用账本 |
 | `wechat.events` | `cursor`、`poll`、`ack` | SDK/宿主的持久化事件协议 |
-| `wechat.filters` | `register`、`decide` | SDK/宿主的过滤协议 |
+| `wechat.filters` | `decide` | 订阅时由宿主登记过滤范围，SDK 提交过滤决定 |
 | `telegram` | `call`、`download_file` | 调用 Telegram Bot API、下载文件 |
 
 **通用账本没有 `calls.wait`。** 不把微信的等待 API 套给 Telegram。事件 ACK、poll 和过滤注册属于底层机制；普通插件使用 SDK 回调即可，不要同时启动第二套拉取/确认循环。
@@ -68,7 +68,7 @@
 | `account.online` | `AccountOnline` | `ACCOUNT_ONLINE` | 账号状态实时通知 |
 | `account.offline` | `AccountOffline` | `ACCOUNT_OFFLINE` | 账号状态实时通知 |
 
-Go 的旧 `MessageReceived` / `MessageSent` 为保持向后兼容，继续指向微信专用事件。新代码推荐用表中的明确名称，不要按常量名字猜平台。`AllEvents()` / `ALL_EVENTS` 是目录，不建议一键全订阅：同一微信消息可能同时产生通用和微信专用事件。
+同一微信消息可能同时产生通用和微信专用事件。请从 `AllEvents()` / `ALL_EVENTS` 选择需要的事件，避免重复处理。
 
 事件均保留原始帧；Go 为 `Event.Raw`，Python 为 `event.raw`。`trace_id`、`call_id`、`result`、`delivery`、`status` 等字段可直接读取。群提示的可选版本字段用 Go 指针 / Python `None` 表示缺失，绝不默认成 0。64 位 ID 不转浮点：Go 动态对象用 `Decode`，Python 原生整数保留精度。
 
@@ -88,7 +88,9 @@ Go 的旧 `MessageReceived` / `MessageSent` 为保持向后兼容，继续指向
 
 ## 发送、过滤与回执
 
-主动发送默认微信，回复沿用事件平台。Go 非微信发送设置 `SendOptions.Platform`；Python 使用 `platform=`。回调中微信调用自动携带 `source_event_id`，显式指定时以调用者参数为准。
+Go 和 Python SDK 主动发送默认微信，回复沿用事件平台。非微信发送在 Go 设置 `SendOptions.Platform`，在 Python 使用 `platform=`。回调中微信调用自动携带 `source_event_id`，显式指定时以调用者参数为准。
+
+通用发送帧（`type=action`、`kind=send`）和通用账本 `calls.*` 请求都必须携带 `platform`。使用 Go 和 Python 的封装时，SDK 会填入平台。查询账本时省略平台，SDK 会取事件上下文中的平台，回调外默认 Telegram。直接构造请求时请显式填写。
 
 同一个业务动作保存同一个幂等键。回调内回复未提供键时生成 `reply:<event_id>:<回复序号>`；Go 必须使用回调收到的 `ctx`，在回调外回复需显式给 `Options.Key`。Python 序号保存在该 `Event` 实例上。长期后台任务也应显式保存键，避免重建事件对象后碰撞。
 
@@ -111,7 +113,7 @@ OnFilter: func(ctx context.Context, c *lwplugin.Client, e lwplugin.Event) (bool,
 @plugin.filter
 async def filter_message(event):
     if event.text.startswith("!private"):
-        return plugin.stop("由本插件处理")
+        return plugin.stop()
 ```
 
 过滤回调应快速返回；拦截能力受宿主等待预算约束。回调失败不推进游标，重连后重新提交决定。不要用 Python `on(MESSAGE_FILTER)` 代替 `filter`。
@@ -129,7 +131,7 @@ async def filter_message(event):
 | 文件内容与文件名 | `File` | `file_segment` |
 | 高级微信方法 | `WechatSegment` | `wechat_segment` |
 
-构造函数只组织消息段，不发送网络请求。文件路径指插件机器，SDK 读取后传 Base64。图片不转码，语音格式和时长单位按服务文档；视频 `playLength` 不再发送。某平台不支持的消息段由宿主拒绝；如需 `cdn.get_dns`，业务插件显式调用，不在构造函数里隐藏网络操作。
+构造函数只组织消息段，不发送网络请求。文件路径指插件机器，SDK 读取后传 Base64。图片不转码，语音格式和时长单位按服务文档。视频只传视频和封面的 Base64 内容，时长由服务端读取。某平台不支持的消息段由宿主拒绝。如需 `cdn.get_dns`，业务插件显式调用。
 
 ## 连接配置与兼容变更
 
@@ -137,7 +139,7 @@ async def filter_message(event):
 
 `ws` / `wss`、IPv6、路径及非 token 查询参数均保留。旧 URL 的 `?token=` 仍可导入，显式 token 优先；实际握手统一使用 `Authorization: Bearer ...`，连接 URL 不携带 token。Python 自动适配 websockets 12/13 的 `extra_headers` 与 14/15 的 `additional_headers`，不增加运行依赖。
 
-Python 2.4.0 中完整 URL 未指定端口时按 WS 标准使用 80/443，代替旧版默认 26810；本地宿主请用发现文件或写明端口。`Endpoint(host, port, token)` 旧构造方式仍可用。无效协议、账号密码 URL、片段及越界端口会被拒绝。
+Python 使用 `load_endpoint()` 解析端点，返回的 `Endpoint.url` 可直接用于连接。完整 URL 省略端口时，`ws` 使用 80，`wss` 使用 443。本地宿主请用发现文件或写明端口。无效协议、账号密码 URL、片段及越界端口会被拒绝。
 
 ## 测试与源码发布
 

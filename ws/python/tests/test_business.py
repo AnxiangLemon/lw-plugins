@@ -18,8 +18,8 @@ class BusinessCallTests(unittest.IsolatedAsyncioTestCase):
         from lwplugin import file_segment, video_segment
         self.assertEqual(file_segment('AA==', 'a.txt'),
                          {'type':'file','data':{'base64':'AA==','fileName':'a.txt'}})
-        self.assertNotIn('playLength', video_segment('AA==', 'AA==')['data'])
-        self.assertNotIn('playLength', video_segment('AA==', 'AA==', 123)['data'])
+        self.assertEqual(video_segment('AA==', 'AQ=='),
+                         {'type':'video','data':{'base64':'AA==','imageBase64':'AQ=='}})
 
     async def test_one_contract(self):
         plugin=Plugin("test.business")
@@ -60,7 +60,7 @@ class BusinessCallTests(unittest.IsolatedAsyncioTestCase):
     async def test_filter_is_explicit(self):
         plugin=Plugin("test.filter");plugin.api=AsyncMock()
         @plugin.filter
-        def filter(event):return plugin.stop("mock")
+        def filter(event):return plugin.stop()
         await plugin._run_durable(Event({"event":"wechat.message.filter","event_id":"filter_1","cursor":4}))
         self.assertEqual(plugin.api.call_args_list[0].args,("wechat.filters.decide",{"event_id":"filter_1","stop":True}))
 

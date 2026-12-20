@@ -16,9 +16,6 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 ENDPOINT_FILENAME = "plugin-endpoint.json"
 
-# 保留常量供调用方引用；完整 ws/wss URL 未写端口时按标准使用 80/443。
-DEFAULT_PORT = 9810
-
 ENV_ENDPOINT_FILE = "LW_PLUGIN_ENDPOINT_FILE"
 ENV_URL = "LW_PLUGIN_URL"
 ENV_TOKEN = "LW_PLUGIN_TOKEN"
@@ -33,20 +30,7 @@ class Endpoint:
     host: str
     port: int
     token: str = field(repr=False)
-    address: Optional[str] = None
-
-    @property
-    def url(self) -> str:
-        if self.address:
-            return self.address
-        host = f"[{self.host}]" if ":" in self.host else self.host
-        return f"ws://{host}:{self.port}/"
-
-    def url_with_token(self) -> str:
-        """旧调用方兼容入口；SDK 连接改用 Authorization，不再把 token 放入 URL。"""
-        parts = urlsplit(self.url)
-        query = parse_qsl(parts.query, keep_blank_values=True) + [("token", self.token)]
-        return urlunsplit(parts._replace(query=urlencode(query)))
+    url: str
 
 
 def _candidate_files(explicit: Optional[str]) -> Iterator[Path]:

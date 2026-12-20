@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -251,8 +252,29 @@ func TestGenericActionsAndErrorRef(t *testing.T) {
 		t.Fatal(err)
 	}
 	reply, sent := <-frames, <-frames
-	if reply["kind"] != "reply" || reply["event_id"] != "tg:1" || reply["idempotency_key"] != "reply:tg:1:1" || sent["platform"] != "telegram" || sent["idempotency_key"] != "stable" {
+	if reply["kind"] != "reply" || reply["platform"] != "telegram" || reply["event_id"] != "tg:1" ||
+		reply["idempotency_key"] != "reply:tg:1:1" || sent["platform"] != "telegram" || sent["idempotency_key"] != "stable" {
 		t.Fatal("action 参数不一致")
+	}
+}
+
+func TestTelegramRPCContract(t *testing.T) {
+	rpc := contract(t).RPC
+	recorder := &recordCaller{}
+	bot := NewTelegram(recorder, "test-bot")
+	if err := bot.Call(context.Background(), "getMe", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.method != "telegram.call" || !slices.Contains(rpc, recorder.method) ||
+		recorder.params["method"] != "getMe" || recorder.params["account_id"] != "test-bot" {
+		t.Fatal("Telegram 调用与共享契约不一致", recorder)
+	}
+	if _, err := bot.DownloadFile(context.Background(), "test-file"); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.method != "telegram.download_file" || !slices.Contains(rpc, recorder.method) ||
+		recorder.params["file_id"] != "test-file" || recorder.params["account_id"] != "test-bot" {
+		t.Fatal("Telegram 下载与共享契约不一致", recorder)
 	}
 }
 
@@ -270,7 +292,14 @@ func TestGenericLedgerScopeAndWechatOptions(t *testing.T) {
 	if queries.Query(context.Background(), "wait", nil, nil) == nil {
 		t.Fatal("通用账本不提供 wait")
 	}
+	queries.Platform = ""
+	if err := queries.Query(context.Background(), "queue", nil, nil); err != nil || recorder.params["platform"] != "telegram" {
+		t.Fatal("回调外的查询必须带默认平台", err)
+	}
 	ctx := context.WithValue(context.Background(), eventScopeKey{}, &eventScope{id: "incoming", platform: "wechat"})
+	if err := queries.Query(ctx, "queue", nil, nil); err != nil || recorder.params["platform"] != "wechat" {
+		t.Fatal("回调内的查询必须带来源平台", err)
+	}
 	wait := false
 	_, err := NewWechat(recorder, "account").Call(ctx, "group.get_chat_room_member_detail", nil, Options{Wait: &wait})
 	if err != nil {

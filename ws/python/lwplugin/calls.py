@@ -4,7 +4,7 @@ from .wechat import result
 
 class Calls:
     """Telegram 等平台的 get/find/detail/list/queue 查询，不发起业务重试。"""
-    def __init__(self, plugin, account_id, platform="telegram"):
+    def __init__(self, plugin, account_id, platform):
         if not account_id:
             raise ValueError("account_id is required")
         if not isinstance(platform, str) or not platform.strip():

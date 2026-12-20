@@ -87,7 +87,7 @@ Python 事件处理函数可以接收 `event`，或 `event, ctx` 两个参数；
 @plugin.filter
 async def drop_blocked(event):
     if event.text.strip() == "/blocked":
-        return plugin.stop("blocked command")
+        return plugin.stop()
 ```
 
 微信持久化事件在回调失败或重连后可能重复投递；有副作用的动作应使用稳定幂等键。普通实时事件不保证断线补发。调用返回 `queued`、`running` 或等待超时时，继续查询原回执；只有 `succeeded` 表示服务确认成功。详见[调用状态与保留期](wechat-business.md#理解调用结果)。

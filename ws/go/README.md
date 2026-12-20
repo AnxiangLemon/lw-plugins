@@ -6,7 +6,7 @@
 
 ## 本次对齐更新
 
-已补齐通用平台发送/回复、Telegram Bot API 转发与文件下载、调用账本查询、显式微信过滤、媒体构造函数及单次会话。公开事件与 Python 对齐为 17 种（含 6 种 Telegram 交互与群管事件）；错误、回执和事件保留可追踪字段，`Result.OutboxIDText` 同时兼容数值型与字符串型 `outbox_id`。旧 `MessageReceived` / `MessageSent` 的微信语义不变，以保持向后兼容。
+支持通用平台发送和回复、Telegram Bot API 转发与文件下载、调用账本查询、显式微信过滤、媒体构造函数及单次会话。公开事件与 Python 对齐为 17 种（含 6 种 Telegram 交互与群管事件）。错误、回执和事件保留可追踪字段，`Result.OutboxIDText` 支持数值型与字符串型 `outbox_id`。
 
 没有新增第三方依赖。源码尚未创建发布 tag；新 API、兼容变化与发布方式见[完整对照](../../docs/sdk-parity.md)。
 
@@ -30,7 +30,7 @@ Linux 使用 `export LW_PLUGIN_ENDPOINT_FILE=/path/to/plugin-endpoint.json`。�
 ```go
 client, err := lwplugin.New(lwplugin.Config{
     ID: "example.my-plugin", Title: "我的插件", Version: "0.1.0",
-    Events: []string{lwplugin.MessageReceived},
+    Events: []string{lwplugin.WechatMessageReceived},
     OnEvent: func(ctx context.Context, c *lwplugin.Client, e lwplugin.Event) error {
         if e.Message == nil || e.Message.From.ID == e.Account.ID || e.Message.Text != "!ping" {
             return nil
@@ -100,7 +100,7 @@ _ = result; _ = err; _ = queryErr
 
 ## 事件与回调
 
-完整事件目录由 `AllEvents()` 返回，包括通用 `GenericMessageReceived/GenericMessageSent`、微信专用 `WechatMessageReceived/WechatMessageSent/WechatMessageObserved`、`CallUpdated`、`MessageFilter`、账号状态、两种 Hint，以及 6 种 Telegram 交互/群管事件（`TelegramCallbackQuery`、`TelegramEditedMessage`、`TelegramMyChatMember`、`TelegramChatMember`、`TelegramChatJoinRequest`、`TelegramMessageReaction`）。旧 `MessageReceived/MessageSent` 是微信专用事件的兼容别名。`GroupRefreshHint/SyncHint` 对应 `wechat.group.refresh_hint` 和 `wechat.sync.hint`，Data 分别解码为 GroupHint / SyncMetadata，需要新版宿主。
+完整事件目录由 `AllEvents()` 返回，包括通用 `GenericMessageReceived/GenericMessageSent`、微信专用 `WechatMessageReceived/WechatMessageSent/WechatMessageObserved`、`CallUpdated`、`MessageFilter`、账号状态、两种 Hint，以及 6 种 Telegram 交互/群管事件（`TelegramCallbackQuery`、`TelegramEditedMessage`、`TelegramMyChatMember`、`TelegramChatMember`、`TelegramChatJoinRequest`、`TelegramMessageReaction`）。`GroupRefreshHint/SyncHint` 对应 `wechat.group.refresh_hint` 和 `wechat.sync.hint`，Data 分别解码为 GroupHint / SyncMetadata。
 
 Hint 是需要核对的实时线索，不是已确认入群/退群，也不保证断线持久化重放。OnConnect 在每次重连完成后执行，可用于重新核对本地基线。selector 是有符号位掩码，不等于群 ID 或退出者。
 
@@ -114,7 +114,7 @@ Python SDK 的对应能力、两端事件顺序差异与监控业务边界见[�
 
 `Filter` 的 nil 切片表示不限，空切片表示不匹配任何对象；不要把 `[]string{}` 当作“全部账号”。`RequestTimeout` 默认 70 秒，`HandshakeTimeout` 默认 10 秒；请求还服从调用者 ctx。`RunOnce` 的业务写在 `OnConnect`，取消运行 ctx 后等待回调退出。回调须响应取消，避免阻塞下一次重连。
 
-消息段提供 `Text`、`At`、`Image`、`ImageFile`、`Voice`、`Video`、`File`、`WechatSegment`，与 Python 结构一致。`ImageFile` 读取插件本地文件，`Wechat.SendImage` 负责提交；如业务需要 CDN DNS 准备，先显式调用 `cdn.get_dns`。视频时长不再作为 `playLength` 发送。
+消息段提供 `Text`、`At`、`Image`、`ImageFile`、`Voice`、`Video`、`File`、`WechatSegment`，与 Python 结构一致。`ImageFile` 读取插件本地文件，`Wechat.SendImage` 负责提交。如业务需要 CDN DNS 准备，先显式调用 `cdn.get_dns`。视频时长由服务端从视频中读取。
 
 消息大小上限按 Base64 编码后的整条 JSON 计算。遇到 `Message too long` 时，在 LW Tools 的「插件 → WS 插件」服务设置中检查消息大小上限。升级保留已保存的 `plugin_ws.max_frame_bytes`，旧配置可能低于当前的 64 MiB 默认值。
 
