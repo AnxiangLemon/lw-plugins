@@ -119,11 +119,31 @@ type Event struct {
 // UnmarshalJSON 保留完整帧，未来新增字段可从 Raw 读取。
 func (e *Event) UnmarshalJSON(data []byte) error {
 	type plain Event
-	var value plain
-	if err := json.Unmarshal(data, &value); err != nil {
+	// 微信发送回执的 to 是目标 ID，其他消息仍按 Peer 对象解析。
+	var wire struct {
+		plain
+		Message *struct {
+			Message
+			Recipient json.RawMessage `json:"to"`
+		} `json:"message"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
 	}
-	*e = Event(value)
+	if m := wire.Message; m != nil {
+		wire.plain.Message = &m.Message
+		if to := m.Recipient; len(to) > 0 {
+			if wire.Name == WechatMessageSent && to[0] == '"' {
+				if err := json.Unmarshal(to, &m.To.ID); err != nil {
+					return err
+				}
+				m.To.Platform = "wechat"
+			} else if err := json.Unmarshal(to, &m.To); err != nil {
+				return err
+			}
+		}
+	}
+	*e = Event(wire.plain)
 	e.Raw = append(json.RawMessage(nil), data...)
 	return nil
 }

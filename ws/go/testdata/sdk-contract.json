@@ -101,6 +101,27 @@
       "value": 18446744073709551615
     }
   },
+  "wechat_sent": {
+    "v": 2,
+    "type": "event",
+    "event": "wechat.message.sent",
+    "event_id": "sent:call-1:0",
+    "cursor": 41,
+    "call_id": "call-1",
+    "account_id": "wxid_fixture",
+    "account": {
+      "id": "wxid_fixture",
+      "platform": "wechat"
+    },
+    "received_at": 1794312000,
+    "message": {
+      "record_id": "123",
+      "message_id": "18446744073709551615",
+      "to": "filehelper",
+      "status": "sent",
+      "part": 0
+    }
+  },
   "result": {
     "call_id": "call-1",
     "status": "partial",

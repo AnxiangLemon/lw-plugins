@@ -17,12 +17,13 @@ import (
 )
 
 type contractFixture struct {
-	Events   []string        `json:"events"`
-	Segments []Segment       `json:"segments"`
-	Event    json.RawMessage `json:"event"`
-	Result   json.RawMessage `json:"result"`
-	RPC      []string        `json:"rpc"`
-	Endpoint struct {
+	Events     []string        `json:"events"`
+	Segments   []Segment       `json:"segments"`
+	Event      json.RawMessage `json:"event"`
+	WechatSent json.RawMessage `json:"wechat_sent"`
+	Result     json.RawMessage `json:"result"`
+	RPC        []string        `json:"rpc"`
+	Endpoint   struct {
 		URL, Token string
 		CleanURL   string `json:"clean_url"`
 	} `json:"endpoint"`
@@ -86,6 +87,79 @@ func TestSharedEventsMediaAndFutureFields(t *testing.T) {
 	endpoint, err := ResolveEndpoint(f.Endpoint.URL, f.Endpoint.Token, "")
 	if err != nil || endpoint.URL != f.Endpoint.CleanURL || endpoint.Token != f.Endpoint.Token {
 		t.Fatal("端点解析不同", err)
+	}
+}
+
+func TestWechatSentThenReceivedAckInOrder(t *testing.T) {
+	sent := contract(t).WechatSent
+	received := []byte(`{"type":"event","event":"wechat.message.received","event_id":"in-1","cursor":42,"message":{"to":{"id":"wxid_fixture","platform":"wechat"},"text":"next"}}`)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	steps := make(chan string, 4)
+	server := endpointServer(t, func(conn *websocket.Conn) {
+		for _, frame := range [][]byte{sent, received} {
+			if err := conn.WriteMessage(websocket.TextMessage, frame); err != nil {
+				return
+			}
+		}
+		for range 2 {
+			var req struct {
+				Method string
+				ReqID  string `json:"req_id"`
+				Params struct{ Cursor int64 }
+			}
+			if conn.ReadJSON(&req) != nil {
+				return
+			}
+			steps <- req.Method + ":" + strconv.FormatInt(req.Params.Cursor, 10)
+			conn.WriteJSON(map[string]any{"type": "api.result", "req_id": req.ReqID, "ok": true})
+		}
+		cancel()
+	})
+	c, err := New(Config{
+		ID: "test.go", URL: "ws" + strings.TrimPrefix(server.URL, "http"), Token: "test-token", Logger: quiet(),
+		Events: []string{WechatMessageSent, WechatMessageReceived},
+		OnEvent: func(_ context.Context, _ *Client, e Event) error {
+			steps <- e.ID
+			if e.Name == WechatMessageSent {
+				if e.Message == nil || e.Message.To != (Peer{ID: "filehelper", Platform: "wechat"}) || string(e.Raw) != string(sent) {
+					return errors.New("微信回执未保留接收方或原始帧")
+				}
+			} else if e.Message == nil || e.Message.To.ID != "wxid_fixture" || e.Message.Text != "next" {
+				return errors.New("后续消息解析失败")
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RunOnce(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if len(steps) != 4 {
+		t.Fatalf("回调和 ACK 共收到 %d 次，期望 4 次", len(steps))
+	}
+	for _, want := range []string{"sent:call-1:0", "wechat.events.ack:41", "in-1", "wechat.events.ack:42"} {
+		if got := <-steps; got != want {
+			t.Fatalf("收到 %q，期望 %q", got, want)
+		}
+	}
+}
+
+func TestWechatSentRecipientCompatibility(t *testing.T) {
+	var e Event
+	if err := json.Unmarshal([]byte(`{"event":"wechat.message.sent","message":{"to":{"id":"peer","platform":"wechat"}}}`), &e); err != nil || e.Message == nil || e.Message.To.ID != "peer" {
+		t.Fatalf("原有 Peer 回执解析失败: %v", err)
+	}
+	for _, bad := range []string{
+		`{"event":"wechat.message.received","message":{"to":"peer"}}`,
+		`{"event":"wechat.message.sent","message":{"to":123}}`,
+		`{"event":"wechat.message.sent","message":{"to":"peer","from":"bot"}}`,
+	} {
+		if err := json.Unmarshal([]byte(bad), &e); err == nil {
+			t.Errorf("错误接受了 %s", bad)
+		}
 	}
 }
 
